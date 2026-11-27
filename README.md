@@ -22,3 +22,4 @@ NEXUS هو نظام داخلي لإدارة العملاء والمبيعات و
 ابدأ من [حالة المشروع](PROJECT_STATUS.md)، ثم راجع [خطة التنفيذ](docs/IMPLEMENTATION_ROADMAP.md)، [دليل رفع Phase 1](docs/PHASE1_UPLOAD_GUIDE.md)، [خطة بيانات demo](docs/DEMO_DATA_PLAN.md)، و[تقييم الخطط المجانية](docs/PLATFORM_COSTS.md).
 
 # NEXUS-Automation-
+# NEXUS-Automation-
