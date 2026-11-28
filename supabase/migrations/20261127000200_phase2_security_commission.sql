@@ -269,6 +269,7 @@ CREATE TABLE public.commission_entries (
     employee_id uuid NOT NULL REFERENCES public.employees(id) ON DELETE RESTRICT,
     plan_id uuid NOT NULL REFERENCES public.commission_plans(id) ON DELETE RESTRICT,
     entry_type text NOT NULL CHECK (entry_type IN ('sale', 'reversal')),
+    currency_code text NOT NULL CHECK (currency_code ~ '^[A-Z]{3}$'),
     sales_base numeric(12,2) NOT NULL CHECK (sales_base >= 0),
     commission_amount numeric(12,2) NOT NULL,
     rate_snapshot_percent numeric(7,4) NOT NULL CHECK (rate_snapshot_percent >= 0 AND rate_snapshot_percent <= 100),
@@ -300,6 +301,11 @@ AS $$
 BEGIN
     PERFORM id FROM public.commission_plans WHERE id = NEW.plan_id FOR UPDATE;
     IF EXISTS (
+        SELECT 1 FROM public.employee_commission_plans AS ecp WHERE ecp.plan_id = NEW.plan_id
+    ) THEN
+        RAISE EXCEPTION 'Assigned commission plans are immutable; create a new plan version' USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (
         SELECT 1 FROM public.commission_plan_tiers AS t
         WHERE t.plan_id = NEW.plan_id
           AND t.tier_number <> NEW.tier_number
@@ -322,6 +328,14 @@ SET search_path = pg_catalog, public
 AS $$
 BEGIN
     PERFORM id FROM public.employees WHERE id = NEW.employee_id FOR UPDATE;
+    IF EXISTS (
+        SELECT 1 FROM public.commission_periods AS p
+        WHERE p.status IN ('calculated', 'approved')
+          AND daterange(p.period_start, p.period_end, '[)')
+              && daterange(NEW.starts_on, NEW.ends_on, '[)')
+    ) THEN
+        RAISE EXCEPTION 'Plan assignments cannot be added or changed for a calculated period' USING ERRCODE = '23514';
+    END IF;
     IF EXISTS (
         SELECT 1 FROM public.employee_commission_plans AS ecp
         WHERE ecp.employee_id = NEW.employee_id
@@ -379,15 +393,28 @@ SET search_path = pg_catalog, public
 AS $$
 DECLARE
     v_period_status text;
+    v_period_currency text;
     v_original public.commission_entries%ROWTYPE;
     v_original_period_status text;
 BEGIN
     IF TG_OP <> 'INSERT' THEN
         RAISE EXCEPTION 'Commission entries are immutable; use a reversal entry' USING ERRCODE = '23514';
     END IF;
-    SELECT status INTO v_period_status FROM public.commission_periods WHERE id = NEW.period_id FOR UPDATE;
+    SELECT status, currency_code INTO v_period_status, v_period_currency
+    FROM public.commission_periods WHERE id = NEW.period_id FOR UPDATE;
     IF v_period_status IS DISTINCT FROM 'open' THEN
         RAISE EXCEPTION 'Commission entries can only be inserted into an open period' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.currency_code <> v_period_currency THEN
+        RAISE EXCEPTION 'Commission entry currency must match its period' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.entry_type = 'sale' AND NOT EXISTS (
+        SELECT 1 FROM public.orders AS o
+        JOIN public.commission_plans AS p ON p.id = NEW.plan_id
+        WHERE o.id = NEW.order_id AND o.currency_code = NEW.currency_code
+          AND p.currency_code = NEW.currency_code
+    ) THEN
+        RAISE EXCEPTION 'Commission entry currency must match its order and plan' USING ERRCODE = '23514';
     END IF;
     IF NEW.entry_type = 'reversal' THEN
         SELECT e, p.status INTO v_original, v_original_period_status
@@ -397,7 +424,8 @@ BEGIN
         FOR UPDATE OF e, p;
         IF NOT FOUND OR v_original.entry_type <> 'sale' OR v_original_period_status <> 'approved'
            OR NEW.order_id <> v_original.order_id OR NEW.employee_id <> v_original.employee_id
-           OR NEW.plan_id <> v_original.plan_id OR NEW.commission_amount <> -v_original.commission_amount THEN
+           OR NEW.plan_id <> v_original.plan_id OR NEW.currency_code <> v_original.currency_code
+           OR NEW.commission_amount <> -v_original.commission_amount THEN
             RAISE EXCEPTION 'A reversal must exactly reverse one approved sale entry' USING ERRCODE = '23514';
         END IF;
     END IF;
@@ -676,7 +704,7 @@ CREATE POLICY commission_entries_read_scope ON public.commission_entries
 FOR SELECT TO authenticated USING (public.can_read_commission_employee(employee_id));
 
 -- Grants and RLS work together: non-Owner write policies do not exist.
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA public TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
     public.store_settings, public.employees, public.customers, public.customer_contacts,
@@ -752,7 +780,7 @@ WITH (security_invoker = true)
 AS
 SELECT ce.id AS commission_entry_id, ce.employee_id, ce.period_id,
        cp.period_start, cp.period_end, cp.status AS period_status,
-       cp.currency_code, ce.order_id, ce.entry_type, ce.sales_base, ce.commission_amount,
+       ce.currency_code, ce.order_id, ce.entry_type, ce.sales_base, ce.commission_amount,
        ce.rate_snapshot_percent, ce.tier_snapshot, ce.reversal_of_entry_id,
        ce.reversal_reason_code, ce.reversal_explanation, ce.created_at
 FROM public.commission_entries AS ce
@@ -771,10 +799,10 @@ LEFT JOIN public.commission_entries AS ce
 GROUP BY a.employee_id, e.display_name, a.period_id, a.period_start, a.period_end,
          a.period_status, a.currency_code, a.target_amount, a.achieved_sales, a.remaining_sales, a.achievement_percent;
 
+REVOKE ALL ON public.v_support_delivery, public.v_target_achievement,
+    public.v_commission_statement, public.v_team_performance FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.v_support_delivery, public.v_target_achievement,
     public.v_commission_statement, public.v_team_performance TO authenticated;
-REVOKE ALL ON public.v_support_delivery, public.v_target_achievement,
-    public.v_commission_statement, public.v_team_performance FROM anon;
 
 CREATE OR REPLACE FUNCTION public.create_commission_plan(p_name text, p_currency_code text)
 RETURNS uuid
@@ -1040,10 +1068,10 @@ BEGIN
         GROUP BY r.order_id, r.employee_id, r.plan_id, r.sales_base, r.cumulative_after
     )
     INSERT INTO public.commission_entries (
-        period_id, order_id, employee_id, plan_id, entry_type, sales_base,
+        period_id, order_id, employee_id, plan_id, entry_type, currency_code, sales_base,
         commission_amount, rate_snapshot_percent, tier_snapshot, created_by_employee_id
     )
-    SELECT p_period_id, c.order_id, c.employee_id, c.plan_id, 'sale', c.sales_base,
+    SELECT p_period_id, c.order_id, c.employee_id, c.plan_id, 'sale', v_period.currency_code, c.sales_base,
            c.commission_amount, c.rate_snapshot_percent, c.tier_snapshot, v_owner_id
     FROM computed AS c
     WHERE c.covered_sales = c.sales_base;
@@ -1144,12 +1172,12 @@ BEGIN
         RAISE EXCEPTION 'Choose a later open period for the reversal' USING ERRCODE = '23514';
     END IF;
     INSERT INTO public.commission_entries (
-        period_id, order_id, employee_id, plan_id, entry_type, sales_base,
+        period_id, order_id, employee_id, plan_id, entry_type, currency_code, sales_base,
         commission_amount, rate_snapshot_percent, tier_snapshot, reversal_of_entry_id,
         reversal_reason_code, reversal_explanation, created_by_employee_id
     ) VALUES (
         p_reversal_period_id, v_original.order_id, v_original.employee_id, v_original.plan_id,
-        'reversal', v_original.sales_base, -v_original.commission_amount,
+        'reversal', v_original.currency_code, v_original.sales_base, -v_original.commission_amount,
         v_original.rate_snapshot_percent, v_original.tier_snapshot, v_original.id,
         p_reason_code, btrim(p_explanation), v_owner_id
     ) RETURNING id INTO v_id;

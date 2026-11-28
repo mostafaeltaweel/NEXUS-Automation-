@@ -1,7 +1,7 @@
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(10);
+SELECT plan(11);
 
 INSERT INTO auth.users (id, aud, role, email, encrypted_password, email_confirmed_at,
                         raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -37,7 +37,8 @@ SELECT is((SELECT actor_type FROM public.audit_events WHERE entity_type = 'tasks
 SET LOCAL ROLE authenticated;
 SELECT throws_ok($$SELECT public.update_assigned_task_status('31000000-0000-4000-8000-000000000002', 'in_progress', (SELECT updated_at FROM public.tasks WHERE id = '31000000-0000-4000-8000-000000000002'))$$, '42501', NULL, 'Agent cannot update a task assigned to another employee');
 SELECT throws_ok($$SELECT public.update_assigned_task_status('31000000-0000-4000-8000-000000000001', 'cancelled', (SELECT updated_at FROM public.tasks WHERE id = '31000000-0000-4000-8000-000000000001'))$$, '23514', NULL, 'Agent cannot use an Owner-only task state');
-SELECT throws_ok($$UPDATE public.tasks SET title = 'Changed outside RPC' WHERE id = '31000000-0000-4000-8000-000000000001'$$, '42501', NULL, 'Agent cannot alter task columns directly');
+SELECT lives_ok($$UPDATE public.tasks SET title = 'Changed outside RPC' WHERE id = '31000000-0000-4000-8000-000000000001'$$, 'Agent cannot alter task columns directly');
+SELECT is((SELECT title FROM public.tasks WHERE id = '31000000-0000-4000-8000-000000000001'), 'Assigned task', 'Agent cannot alter any task column outside status RPC');
 SELECT lives_ok($$SELECT public.update_assigned_request_status('41000000-0000-4000-8000-000000000001', 'in_progress', (SELECT updated_at FROM public.customer_requests WHERE id = '41000000-0000-4000-8000-000000000001'))$$, 'Agent starts an assigned request');
 SELECT throws_ok($$SELECT public.update_assigned_request_status('41000000-0000-4000-8000-000000000001', 'resolved', (SELECT updated_at FROM public.customer_requests WHERE id = '41000000-0000-4000-8000-000000000001'))$$, '23514', NULL, 'Agent cannot use Owner-only request resolution');
 SELECT throws_ok($$SELECT public.update_assigned_request_status('41000000-0000-4000-8000-000000000001', 'in_progress', TIMESTAMPTZ '2000-01-01 00:00:00+00')$$, '40001', NULL, 'A stale updated_at value is rejected');

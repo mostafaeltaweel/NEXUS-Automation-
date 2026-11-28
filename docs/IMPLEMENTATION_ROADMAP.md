@@ -58,35 +58,31 @@
 **معيار الخروج المحلي:** اعتمد المستخدم قواعد الأعمال؛ وثائق العلاقات والقيود والفهارس والتدقيق والأحداث وملفات migration وseed جاهزة. تمت مراجعة الاتساق قراءةً ثابتة، ولم يُشغّل PostgreSQL محليًا.  
 **بوابة التطبيق السحابي:** تحديد مشروع Development وفحص مخططه/تاريخه أو تأكيد أنه فارغ قبل النشر. لا تُطبق الملفات على مشروع غير معروف أو إنتاج.
 
-### Phase 2 — المصادقة والأمان والتحكم في الوصول
+### Phase 2 — Authentication, Security, and Access Control
 
-**المهام**
+**Approved scope**
 
-- `SEC-001` اعتماد صلاحية Owner للموظف الوحيد في النسخة الأولى، وتوثيق بقية الأدوار كتوسعة مستقبلية إذا وافق المستخدم.
-- `SEC-002` ربط حسابات Supabase Auth بملفات الموظفين وأدوارهم.
-- `SEC-003` كتابة سياسات RLS على مستوى السجلات والعمليات المطلوبة.
-- `SEC-004` اختبار الوصول المسموح والمرفوض لحساب Owner، بما في ذلك الوصول المباشر إلى API؛ تُضاف بقية الأدوار عند تفعيلها.
-- `SEC-005` إثبات تدفق هوية المستخدم بين Appsmith وطبقة البيانات، وتوثيق حدّ الخطة المجانية.
-- `SEC-006` توثيق إدارة الأسرار وسجل التدقيق والاستجابة للحوادث.
+- Supabase Auth linked to active employee profiles; no public sign-up for the internal CRM.
+- Complete Owner/Manager/Agent/Support read matrix. The Owner writes V1 operational/admin data; no general write policies for other roles.
+- Two narrow Agent RPCs allow only assigned-task/request status transitions with an `updated_at` concurrency check. The Owner alone may set sales attribution before confirmation.
+- Commission and target ledger with monthly progressive tiers, `Africa/Cairo`, immutable approved periods, full Owner reversals, export audit, and security-invoker views.
+- Explicit source provenance for Chatwoot/system integration records; never attribute automated events to the Owner.
 
-**المخرجات:** `RLS_SECURITY.md`، مصفوفة صلاحيات، سياسات ومراجعة أمنية.
+**Local artifacts prepared:** `PROJECT_DECISIONS.md`, `docs/PHASE2_3_SECURITY_COMMISSION_DESIGN.md`, `docs/APPSMITH_AUTH_SPIKE.md`, `docs/PHASE2_DEPLOYMENT_AND_TEST_GUIDE.md`, `supabase/migrations/20261127000200_phase2_security_commission.sql`, `supabase/migrations/20261127000300_agent_status_rpcs.sql`, `supabase/tests/`, and manual GitHub Actions workflows.
 
-**معيار الخروج:** لا يمكن لموظف قراءة أو تعديل بيانات خارج صلاحياته عبر الواجهة أو بطلب API مباشر؛ لا توجد مفاتيح تجاوز RLS في المتصفح أو Appsmith datasource المشترك.
+**Status:** Files are not uploaded and migrations are not applied. The user asked not to run database tests yet. Auth linkage, RLS behavior, and the Appsmith auth spike remain unverified in Development. Do not call Phase 2 runtime-complete until the user applies the migrations and provides the result.
 
-### Phase 3 — بوابة الموظفين في Appsmith
+**Exit gate:** Confirm migration history and schema on the Development project; link the synthetic Owner Auth UID; later run role-scoped allow/deny checks and the Appsmith auth spike. No production target or service-role key in Appsmith.
 
-**المهام**
+### Phase 3 — Appsmith Employee Portal
 
-- `UI-001` وضع خريطة الشاشات والتنقل واللغة والحالات الفارغة والأخطاء.
-- `UI-002` بناء تسجيل الدخول والصفحة الرئيسية ومؤشرات كل موظف.
-- `UI-003` بناء صفحات العملاء وRequests وOrders والمهام.
-- `UI-004` ربط كل إجراء بـ API موثوق والتحقق من الصلاحيات على الخادم.
-- `UI-005` بناء النسخة بحساب واحد على Appsmith Cloud Free؛ لا تبدأ تجربة Business إلا إذا ظهرت حاجة فعلية لميزة غير متاحة في Free.
-- `UI-006` توثيق تصدير/نسخ موارد Appsmith وطريقة ربط Git المناسبة للخطة المختارة.
+**Local preparation started; live build remains gated.** The user asked to enter Phase 3 while postponing PostgreSQL tests until after upload. The nine-page build/query guide is prepared locally in `docs/PHASE3_APPSMITH_BUILD_GUIDE.md`; no Appsmith Cloud application was created or changed. Build and connect the live pages after Phase 2 is applied to Development and the Auth spike succeeds.
 
-**المخرجات:** تطبيق الموظفين، خريطة الشاشات، دليل تشغيل وتصدير.
+**Approved nine-page map:** My Dashboard; My Tasks; Customers; Requests (Leads filter); Products & Inventory; Orders & Delivery; Notifications; Reports; Targets & Commission. The portal is private in Appsmith Cloud, uses Arabic/RTL and English/LTR, and calls Supabase APIs with the signed-in user's JWT.
 
-**معيار الخروج:** سيناريو Owner يعمل لمستخدم واحد، والرفض الأمني لا يعتمد على إخفاء الأزرار. تُوثق الأدوار المستقبلية ولا تُنشأ حسابات إضافية دون حاجة.
+**Build sequence:** pass a Development Auth canary and a free-workspace RTL canary; define navigation and shared layout; implement the login/session helper; bind pages to role-scoped REST views/RPCs; check empty/error/loading states; then test direct API denials per role. Do not rely on hidden buttons for security. The RTL canary is required because the Appsmith Input RTL property is license-feature-gated in current source; the user's workspace entitlement has not been verified.
+
+**Exit gate:** Owner workflow operates end-to-end for the demo; non-Owner reads/writes match database policies; Appsmith export and the selected plan's Git workflow are documented. Do not add paid features or send real customer messages in demo.
 
 ### Phase 4 — أتمتة n8n
 

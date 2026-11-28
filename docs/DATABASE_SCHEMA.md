@@ -1,8 +1,8 @@
 ﻿# Database Schema — NEXUS Retail CRM V1
 
-**Status:** Phase 1 schema baseline  
+**Status:** Phase 1 baseline plus Phase 2 schema design; Phase 2 migrations are prepared locally and not yet applied.  
 **Database:** Supabase PostgreSQL  
-**Migrations:** supabase/migrations/20261127000000_phase1_core_schema.sql and supabase/migrations/20261127000100_phase1_business_rules.sql  
+**Migrations:** `20261127000000_phase1_core_schema.sql`, `20261127000100_phase1_business_rules.sql`, `20261127000200_phase2_security_commission.sql`, and `20261127000300_agent_status_rpcs.sql`  
 **Demo seed:** supabase/seed/phase1_demo.sql
 
 ## 1. Design Defaults
@@ -21,15 +21,15 @@
 | Table | Purpose and important columns |
 |---|---|
 | store_settings | Single-store configuration: name, nullable country code, ISO-style three-letter currency, timezone, demo flag. The migration seeds one singleton row. |
-| employees | Employee profile, optional link to Supabase Auth user, display name, role, active flag. The demo seed creates one Owner profile without a password or Auth account. |
-| customers | Customer display name, notes, created/updated timestamps, archive timestamp. Display-name lookup is indexed. |
+| employees | Employee profile, optional link to Supabase Auth user, display name, role, active flag, and optional direct manager. A database guard rejects self-management and hierarchy cycles. The demo seed creates one Owner profile without a password or Auth account. |
+| customers | Customer display name, notes, creator, `created_via`, source integration-event reference, timestamps, and archive timestamp. Display-name lookup is indexed. |
 | customer_contacts | Customer phone/email/social identifiers; channel, original value, normalized value, external contact ID, verification and primary flags. External IDs are unique within a channel when present. |
 | customer_addresses | Reusable delivery addresses with recipient, contact phone, address line, area, city, postal code, instructions, and one default address per customer. |
 | conversations | Customer, channel, provider, external account/inbox/conversation identifiers, status, and last message time. Message bodies are not copied into this table. |
-| customer_requests | Inquiry or purchase intent, customer, optional conversation, status, summary, notes, and assigned employee. No B2B lead table is included. |
+| customer_requests | Inquiry or purchase intent, customer, optional conversation, status, summary, notes, assignee, creator, `created_via`, and source integration-event reference. No separate Leads table is included. |
 | products | SKU/barcode, name, category, unit code, current price, active/archive state. SKU and barcode are unique when present. |
-| orders | Customer, optional unique originating request, order number, lifecycle status, currency snapshot, COD method, optional delivery fee, delivery-address snapshot, customer approval evidence, cancellation details, and inspected-goods outcome for a cancelled failed delivery. |
-| order_items | Immutable-after-confirmation product snapshot, unit snapshot, positive quantity, nonnegative unit price, generated line total. Each product appears at most once per order. |
+| orders | Customer, optional unique originating request, order number, lifecycle status, immutable-after-confirmation `sales_employee_id`, currency snapshot, COD method, optional delivery fee, delivery-address snapshot, customer approval evidence, cancellation details, and inspected-goods outcome for a cancelled failed delivery. A missing salesperson is inferred from the Request assignee; otherwise the Owner must select one before confirmation. |
+| order_items | Product snapshot, unit snapshot, positive quantity, nonnegative unit price, generated line total. Each product appears at most once per order; updates remain governed by Phase 1 order guards. |
 | stock_movements | Append-only physical stock ledger: opening, adjustment, delivery, damage, or loss; signed quantity delta, reason, optional order, actor, timestamp. A separate returns workflow is outside V1. |
 | stock_reservations | One row per order item; product, quantity, active/released/consumed status, actor and resolution time. A database trigger prevents reservations from exceeding stock. |
 | delivery_agents | Store delivery agent name, optional contact number, and active flag. |
@@ -37,8 +37,23 @@
 | tasks | Manual follow-up work optionally linked to a customer, request, or order; status, priority, assignee, due/completed time. |
 | activities | Employee-entered customer/order/request timeline notes and interaction summaries. No message content is synchronized automatically. |
 | order_events | Append-only order status and confirmation history with actor, from/to status, event time, and sanitized metadata. |
-| audit_events | Append-only database audit metadata: table/entity, entity ID, operation, changed field names, actor, correlation ID, timestamp. It intentionally omits before/after PII values. |
+| audit_events | Append-only audit metadata: table/entity, operation, changed field names, employee/system/integration/legacy actor provenance, source event, safe metadata, correlation ID, timestamp. Export records mean an authorized request, not a confirmed browser download. |
 | integration_events | Provider event ID, event type/direction, payload hash, processing state, attempt count and sanitized metadata. A unique provider/account/event key prevents duplicate event records. |
+
+## 2.1 Phase 2 Commission and Targets Tables
+
+| Table | Purpose and important columns |
+|---|---|
+| commission_plans | Owner-managed named active/inactive plan and store currency. No sample rates are inserted as defaults. |
+| commission_plan_tiers | Progressive/marginal numeric thresholds and rates. Ranges cannot overlap; once assigned, plan tiers are immutable. |
+| employee_commission_plans | Effective-dated employee-to-plan assignment; overlapping assignments are rejected. |
+| commission_periods | Monthly open/calculated/approved period with `Africa/Cairo` timezone and currency snapshots. |
+| sales_targets | One monthly net-sales target per employee and period, stored as `numeric(12,2)`. |
+| commission_entries | Immutable per-order sale or full reversal with order/employee/plan/period, currency, sales-base, commission/rate/tier snapshots, and reversal reason/reference. Money uses `numeric(12,2)`; rate snapshots use `numeric(7,4)`. |
+
+All commission tables use RLS. Owner-only RPCs configure plans and targets, calculate and approve periods, create a full reversal, and record authorized export requests. Managers read self/direct-report compensation; Agents read their own; Support receives no compensation rows. The three commission views use `security_invoker = true`.
+
+Phase 2 operational RLS grants Owner full writes. Manager, Agent, and Support read only their approved scopes. The first non-Owner write is limited to two security-definer RPCs in the fourth migration: an Agent may change only the status of an assigned task/request through the approved transition list and an `updated_at` concurrency check.
 
 ## 3. Enumerations and State Values
 

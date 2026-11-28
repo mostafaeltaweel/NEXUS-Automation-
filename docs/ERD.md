@@ -1,6 +1,6 @@
 ﻿# Entity Relationship Diagram — NEXUS Retail CRM V1
 
-**Status:** Phase 1 design baseline  
+**Status:** Phase 1 entities plus Phase 2 Auth, hierarchy, targets, and commission design; Phase 2 is not yet applied to Development.  
 **Related documents:** docs/BRD.md, docs/BUSINESS_PROCESS_WORKFLOWS.md, docs/DATABASE_SCHEMA.md
 
 ## Diagram
@@ -12,6 +12,10 @@ erDiagram
     EMPLOYEES ||--o{ ACTIVITIES : records
     EMPLOYEES ||--o{ ORDER_EVENTS : performs
     EMPLOYEES ||--o{ AUDIT_EVENTS : acts
+    EMPLOYEES ||--o{ EMPLOYEES : manages
+    EMPLOYEES ||--o{ EMPLOYEE_COMMISSION_PLANS : assigned
+    EMPLOYEES ||--o{ SALES_TARGETS : owns
+    EMPLOYEES ||--o{ COMMISSION_ENTRIES : earns
 
     CUSTOMERS ||--o{ CUSTOMER_CONTACTS : has
     CUSTOMERS ||--o{ CUSTOMER_ADDRESSES : has
@@ -38,6 +42,15 @@ erDiagram
     ORDER_ITEMS ||--o| STOCK_RESERVATIONS : reserves
 
     DELIVERY_AGENTS ||--o{ DELIVERY_ATTEMPTS : assigned
+
+    COMMISSION_PLANS ||--o{ COMMISSION_PLAN_TIERS : defines
+    COMMISSION_PLANS ||--o{ EMPLOYEE_COMMISSION_PLANS : assigned
+    COMMISSION_PLANS ||--o{ COMMISSION_ENTRIES : snapshots
+    COMMISSION_PERIODS ||--o{ SALES_TARGETS : contains
+    COMMISSION_PERIODS ||--o{ COMMISSION_ENTRIES : calculates
+    ORDERS ||--o{ COMMISSION_ENTRIES : attributed
+    COMMISSION_ENTRIES ||--o| COMMISSION_ENTRIES : reverses
+    INTEGRATION_EVENTS ||--o{ AUDIT_EVENTS : sources
 ~~~
 
 ## Entity Groups
@@ -48,6 +61,9 @@ erDiagram
 - **Sales and delivery:** orders, order_items, delivery_agents, delivery_attempts, order_events.
 - **Employee work and history:** employees, tasks, activities, audit_events.
 - **Integration reliability:** integration_events stores provider event IDs and processing status for future idempotent webhooks.
+- **Compensation and goals:** commission_plans and progressive tiers are assigned to employees by effective date; monthly commission periods hold targets and immutable per-order sale/reversal entries. `sales_employee_id` credits an order and locks after customer confirmation.
+- **Authentication and authorization:** `employees.auth_user_id` links one Supabase Auth user to an employee. Manager scope uses direct `manager_employee_id`; RLS is enforced by PostgreSQL and role-checked RPCs.
+- **Audit provenance:** integration audit rows have a source/provider and source event reference, with no employee actor. They are not attributed to the Owner.
 - **Single-store configuration:** store_settings is a singleton configuration row; V1 has no branches or warehouse entities.
 
 ## Relationship and Deletion Rules

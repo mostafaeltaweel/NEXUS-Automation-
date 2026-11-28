@@ -1,84 +1,47 @@
-# NEXUS CRM — حالة المشروع
+# NEXUS CRM — Project Status
 
-آخر تحديث: 2026-11-27
+**Updated:** 2026-11-28
+**Current stage:** Phase 3 Appsmith build preparation has started locally; Phase 2 Development deployment is pending.
+**Cloud changes by this session:** None.
 
-## الوضع الحالي
+## Project constraints
 
-- **المرحلة:** Phase 1 — Business Analysis & Database Architecture
-- **الحالة:** مخرجات Phase 1 أُعدت محليًا؛ لم تُرفع إلى GitHub أو تُطبق على Supabase. يظل تدقيق لوحات السحابة في Phase 0 غير مكتمل.
-- **بيئة العمل:** Codex مع وصول إلى ملفات مساحة العمل والطرفية.
-- **طريقة التشغيل المفضلة:** منصات سحابية من المتصفح؛ لم يتم تنزيل أو تثبيت خدمات محلية.
-- **الحسابات:** المستخدم يذكر استخدام التجارب المجانية على المنصات السحابية. الروابط المتاحة أدناه لا تكفي وحدها لقراءة بيانات اللوحات في الجلسة الحالية.
-- **المستخدمون والبيانات:** موظف واحد حاليًا؛ لا توجد بيانات حقيقية. يوجد seed محلي ببيانات demo اصطناعية لم يُطبق بعد.
-- **Git المحلي:** لم يُهيّأ بعد.
-- **GitHub:** لم يظهر مستودع متاح عبر تكامل GitHub؛ لم يُنشأ أو يُرفع شيء إلى حساب خارجي.
-- **كود تطبيق CRM:** غير موجود. توجد حزمة UX/UI مرجعية وأمثلة، وليست تطبيق NEXUS.
-- **الخدمات السحابية:** اللوحات لم تُقرأ بعد؛ لا توجد أداة وصول مصادق متاحة لها ضمن الجلسة الحالية.
+- Single-store retail CRM; synthetic demo data only until real data is explicitly approved.
+- Cloud-first workflow. The user manages browser uploads and cloud actions with step-by-step guidance.
+- No local PostgreSQL/Supabase runtime is installed or required for the current handoff.
+- No paid cloud resource, payment method, or production database is to be changed without explicit approval.
+- Facebook and Telegram are connected in Chatwoot according to the user. No customer messages or integration changes were made here.
 
-## روابط الحسابات المقدمة
+## Phase status
 
-- Chatwoot account `199497`: [Agent Bots](https://app.chatwoot.com/app/accounts/199497/settings/agent-bots). المستخدم يؤكد أن Facebook وTelegram متصلان بالفعل؛ لم تُقرأ اللوحة للتحقق من Inbox IDs أو الخطة أو webhooks.
-- Supabase organization `lebqrqogwnxwwtyjbcud`: [Organization dashboard](https://supabase.com/dashboard/org/lebqrqogwnxwwtyjbcud). لم يحدد project ref.
-- Appsmith workspace `nxuse`: [Production applications](https://nxuse.appsmith.com/applications?environment=production). قائمة التطبيقات لم تُقرأ.
-- n8n: المستخدم يؤكد التسجيل؛ رابط المثيل لم يُحدد.
-
-## جرد المنصات السحابية
-
-| المنصة | الحساب / المشروع | الخطة أو تاريخ انتهاء التجربة | الحالة |
-|---|---|---|---|
-| Supabase | org `lebqrqogwnxwwtyjbcud`؛ المشروع غير محدد | لم يُحدد | migrationان وseed جاهزان محليًا؛ المخطط السحابي غير متحقق ولم يُطبق شيء |
-| Appsmith | workspace `nxuse` | لم يُحدد | رابط بيئة production موجود؛ التطبيقات غير متحققة |
-| n8n | التسجيل مؤكد من المستخدم؛ المثيل غير محدد | لم يُحدد | الـ workflows غير متحققة |
-| Chatwoot | account `199497` | لم يُحدد | اتصال Facebook وTelegram مؤكد من المستخدم؛ تفاصيل الـ Inbox والخطة والـ webhooks غير متحققة |
-| GitHub | لا يوجد مستودع ظاهر | — | المستودع الخاص لم يُنشأ أو يُربط بعد |
-
-## ما أُنجز
-
-- مراجعة وصف المشروع والمراحل والـ Master Prompt المرفق.
-- فحص مساحة العمل: حزمة UX/UI مرجعية ووثائق NEXUS؛ لا يوجد تطبيق CRM أو مستودع Git محلي.
-- لا توجد مجلدات `n8n/` أو `appsmith/` أو exports لها؛ يوجد `supabase/` محلي يحوي migrationين وseed اصطناعيًا لم يُطبق.
-- مراجعة الخطط والقيود المنشورة رسميًا للمنصات السحابية؛ التفاصيل في `docs/PLATFORM_COSTS.md`.
-- إعداد `docs/DEMO_DATA_PLAN.md` لبيانات اصطناعية قابلة لإعادة التهيئة بعد اعتماد المخطط.
-- اعتماد BRD ومسارات العمل، وإنشاء `docs/ERD.md` و`docs/DATABASE_SCHEMA.md` و`docs/PHASE1_UPLOAD_GUIDE.md` بالإنجليزية.
-- إنشاء migrationين أوليين لـ Supabase وseed demo اصطناعي في `supabase/`.
-- إعداد خارطة طريق وبوابات قبول ونظام متابعة للمراحل.
-- تحديث تقارير تدقيق المستودع وقاعدة البيانات والأتمتة والفجوات والمخاطر، مع وسم ما لم يمكن التحقق منه.
-- حزمة UX/UI المحلية للمرجعية والتصميم فقط؛ ليست تطبيق NEXUS أو workflows تشغيلية.
-
-## سجل آخر مهمة
-
-- **Task IDs:** `DB-001` إلى `DB-006` أُنجزت كمخرجات محلية؛ لم يُطبق SQL على مشروع سحابي.
-- **الهدف:** إكمال قواعد الأعمال وهندسة قاعدة البيانات لمتجر تجزئة واحد.
-- **الملفات المضافة/المحدثة:** BRD، مسارات العمل، ERD، مخطط البيانات، خطة demo، دليل الرفع، migrations، seed وتقارير الحالة والمخاطر.
-- **تغييرات سحابية:** لا يوجد؛ لم يتم الرفع إلى GitHub أو التطبيق على Supabase أو Appsmith أو n8n أو Chatwoot.
-- **التحقق:** مراجعة اتساق الملفات والعلاقات والحالات والفهارس والقيود وRLS وبيانات seed قراءةً ثابتة. لم يُشغّل PostgreSQL/Supabase محليًا؛ التنفيذ الفعلي ينتظر تحديد مشروع التطوير.
-- **القيود المعروفة:** لا يوجد Supabase project ref أو schema export؛ EGP في seed عملة تجريبية افتراضية فقط. المستخدم يؤكد اتصال Facebook وTelegram في Chatwoot، لكن Inbox IDs والخطة وwebhooks لم تُقرأ.
-- **الخطوة التالية:** اتبع `docs/PHASE1_UPLOAD_GUIDE.md` لإنشاء مستودع خاص وتحديد مشروع Supabase للتطوير قبل تطبيق migration وseed.
-
-## عناصر معلقة قبل التطبيق السحابي والمراحل التالية
-
-1. تحديد Supabase project ref وتأكيد أنه مشروع Development جديد/فارغ أو توفير schema-only export غير سري.
-2. ربط موظف Owner التجريبي بحساب Supabase Auth في Phase 2؛ seed لا ينشئ كلمة مرور أو حساب دخول.
-3. تأكيد بلد/عملة المتجر ومعاملة الضرائب قبل البيع الحقيقي؛ EGP في seed placeholder تجريبي.
-4. توثيق Chatwoot Inbox IDs وwebhooks وخطة الحساب قبل Phase 5؛ المستخدم يؤكد الاتصال الحالي بالقناتين.
-5. تحديد بديل مجاني مستمر لـ n8n Cloud أو خطة التشغيل بعد انتهاء trial قبل الاعتماد على أتمتة مستمرة.
-6. تحديد طريقة Appsmith الآمنة لتمرير هوية المستخدم إلى طبقة البيانات قبل بناء الواجهة.
-
-## سجل المراحل
-
-| المرحلة | الحالة | الدليل / الخروج المطلوب |
+| Phase | Local artifacts | Cloud/runtime status |
 |---|---|---|
-| 0 — Discovery & Audit | مكتملة محليًا / مفتوحة سحابيًا | project ref ومخطط Supabase وحالة التطبيقات والـ workflows ما زالت غير متحققة |
-| 1 — Architecture & Database | مكتملة محليًا؛ بانتظار الرفع/التطبيق التجريبي | BRD، Workflows، ERD، DATABASE_SCHEMA، migrationان، seed، ودليل الرفع |
-| 2 — Security & Access Control | لم تبدأ | مصفوفة صلاحيات معتمدة، Auth وRLS/API موثّقان |
-| 3 — Appsmith Employee Portal | لم تبدأ | شاشات الموظفين، تدفق دخول، تحقق من الأدوار |
-| 4 — n8n Automation | لم تبدأ | workflows مع idempotency وسجلات أخطاء |
-| 5 — Chatwoot Integration | لم تبدأ | ربط القنوات ومزامنة المحادثات والعملاء |
-| 6 — Reporting | لم تبدأ | تعريف مؤشرات الأعمال ولوحات التقارير |
-| 7 — QA | لم تبدأ | أدلة تحقق للصلاحيات والتكاملات والتعافي |
-| 8 — Deployment & Operations | لم تبدأ | نشر موثق، نسخ احتياطي، مراقبة وخطة استعادة |
+| 0 — Technical audit | Audit and gap documents prepared earlier | Supabase, Appsmith, and n8n dashboards were not inspected in this session; platform evidence remains limited to the user's reports/links |
+| 1 — Business and database architecture | BRD, workflows, ERD, schema, synthetic seed, and Phase 1 migrations exist | No confirmed project reference or migration execution evidence is recorded here |
+| 2 — Auth, RLS, commission, and targets | Decisions, two additive migrations, pgTAP files, workflows, deployment guide, and Appsmith auth spike runbook are prepared | Not uploaded/applied. The user asked not to run tests yet. Auth linkage, RLS results, and Appsmith session behavior remain unverified |
+| 3 — Appsmith employee portal | Approved page map and local build/query guide prepared | No Appsmith Cloud app changed. Live Auth/RLS wiring waits for Phase 2 Development deployment; RTL support in the Free workspace needs a canary |
+| 4 — n8n automation | Integration guide exists | No NEXUS workflow was verified or changed |
+| 5 — Chatwoot integration | Connection plan exists | Facebook/Telegram connections are user-reported; webhook/API plan access is not verified |
+| 6–8 — Reporting, QA, operations | Roadmap exists | Not started |
 
-## المهمة التالية
+## Phase 2 files prepared
 
-الخطوة التالية للمستخدم: تنفيذ خطوات GitHub وSupabase في `docs/PHASE1_UPLOAD_GUIDE.md`. لا تُطبق SQL قبل التحقق من مشروع Development المستهدف ومخططه؛ لا تُرسل كلمات مرور أو مفاتيح سرية.
+- [Approved project decisions](PROJECT_DECISIONS.md)
+- [Phase 2/3 design and security matrix](docs/PHASE2_3_SECURITY_COMMISSION_DESIGN.md)
+- [Auth spike worksheet](docs/APPSMITH_AUTH_SPIKE.md)
+- [Deployment and handoff guide](docs/PHASE2_DEPLOYMENT_AND_TEST_GUIDE.md)
+- `supabase/migrations/20261127000200_phase2_security_commission.sql`
+- `supabase/migrations/20261127000300_agent_status_rpcs.sql`
+- `supabase/tests/` and manual GitHub Actions workflows
 
+## Phase 3 local preparation
+
+- [Appsmith build guide and page/query contract](docs/PHASE3_APPSMITH_BUILD_GUIDE.md)
+- The guide uses the existing Supabase schema/RPCs and has no new database migration or dependency.
+- Auth and RTL canaries, all live page bindings, and role acceptance checks remain pending; no database or app tests were run.
+
+Phase 1 migration files were not edited. The database test workflow is manual-dispatch only and has not been run. The deployment workflow defaults to a Development-only dry-run; applying it remains an explicit user action.
+
+## Next user step
+
+Upload the project to a private GitHub repository and follow [the Phase 2 Deployment and Test Guide](docs/PHASE2_DEPLOYMENT_AND_TEST_GUIDE.md). Confirm the Development project reference and migration history before selecting `apply`. Send any dry-run or migration error output with credentials redacted. The Phase 3 build guide is ready for the Appsmith canaries after Phase 2 is in Development; no test workflow was run.

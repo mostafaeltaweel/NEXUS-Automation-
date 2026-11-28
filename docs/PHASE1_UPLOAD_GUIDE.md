@@ -3,6 +3,8 @@
 **Purpose:** Upload the reviewed Phase 1 documentation and database migration to private version control, then apply the migration only to the confirmed NEXUS development Supabase project.  
 **Cloud changes:** None have been made. Follow this guide yourself after confirming the target project.
 
+> **Current guide:** Phase 2 now adds migrations, tests, and a guarded GitHub Actions deployment. Use [PHASE2_DEPLOYMENT_AND_TEST_GUIDE.md](PHASE2_DEPLOYMENT_AND_TEST_GUIDE.md) for the current repository upload and Supabase workflow. The former automatic Supabase GitHub Integration instructions in this file are superseded.
+
 ## 1. Phase 1 Platform Scope
 
 | Platform | Phase 1 action |
@@ -48,20 +50,9 @@ The organization link provided earlier does not identify a project. Open the Sup
 - Do not paste this initial migration into an unidentified or production project.
 - Do not share the database password, service-role key, or access token in chat or GitHub.
 
-## 5. Recommended Migration Path Without Local Installation
+## 5. Current Migration Path
 
-Use the Supabase GitHub Integration so the migration file remains the source of truth:
-
-1. In the confirmed, dedicated NEXUS Development project's Supabase Dashboard, open Project Settings → Integrations → GitHub.
-2. Authorize Supabase to access the private `nexus-crm` repository and select it.
-3. Set the working directory to `.` because the repository root contains `supabase/`.
-4. Select the repository's default branch (normally `main`) and enable deployment from that branch for this Development project. In this guide, “production” means the main database branch of the dedicated Development project; do not connect the real business Production project.
-5. Check the project reference and repository path once more, then enable the integration. Supabase should process pending migration files from the connected branch in timestamp order; if no deployment status appears, inspect the integration status before proceeding.
-6. In the Supabase Dashboard deployment status/logs, confirm both migration timestamps completed successfully against the Development project.
-7. In Database → Table Editor, confirm the expected tables and views exist. Inspect Database → Migrations to confirm the migration history was recorded.
-8. If the integration does not show the expected repository, branch, or two migrations, stop before running anything manually. Do not mix manual remote SQL edits with later migration deployment without first recording and reconciling migration history.
-
-Supabase documents GitHub migration deployment on all plans. Preview branches require Pro, so this Phase 1 path uses a separate Development project and deploys from its connected default GitHub branch without creating a preview branch.
+Do not use the old automatic GitHub Integration steps for the current Phase 2 upload. Use the manual `Supabase Development migrations` GitHub Actions workflow described in [PHASE2_DEPLOYMENT_AND_TEST_GUIDE.md](PHASE2_DEPLOYMENT_AND_TEST_GUIDE.md). It defaults to a dry-run and requires explicit confirmation before applying migrations. Do not paste schema migrations into SQL Editor or reconcile a missing migration-history record by guessing.
 
 ## 6. Load Demo Data in the Development Project
 

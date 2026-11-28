@@ -41,6 +41,7 @@ test-results/
 
 # Local agent planning state
 .superpowers/
+docs/superpowers/plans/
 
 # Package-manager logs
 npm-debug.log*

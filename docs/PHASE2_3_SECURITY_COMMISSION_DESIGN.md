@@ -1,7 +1,7 @@
 # NEXUS Phase 2 and Phase 3 Security, Commission, and Targets Design
 
-**Status:** Draft for user review — no policies, commission migration, or Appsmith pages have been implemented.  
-**Date:** 2026-11-28  
+**Status:** Design approved; Phase 2 SQL/configuration is prepared locally. Not yet applied to Supabase Development; database tests have not been run. Phase 3 local build preparation has started; no Appsmith Cloud application has been changed.
+**Date:** 2026-11-28
 **Prerequisites:** Phase 1 local migrations and synthetic seed; application to a confirmed Development Supabase project remains a separate deployment step.
 
 ## 1. Purpose and Approved Decisions
@@ -17,6 +17,12 @@ The user approved these decisions:
 - Add a ninth page, **Targets & Commission**, to the eight-page portal.
 - Commission rate/value examples are not approved business rates and must not be inserted as production defaults.
 - Implement all future schema changes in a new third migration. Do not edit Phase 1 migration files.
+- Apply the full Owner/Manager/Agent/Support read matrix. In V1 the Owner writes operational data; the first non-Owner write path is Agent status RPCs only.
+- Use `Africa/Cairo`, monthly progressive/marginal commission on delivered order line subtotal, excluding delivery fee; no taxes or discounts exist in Phase 1.
+- The Owner enters one full reversal for an approved entry with a required reason; returns are not an automatic reversal trigger.
+- Owner alone sets/corrects `sales_employee_id` before confirmation; the database freezes attribution after confirmation and audits changes.
+- Keep both Supabase Auth tokens in volatile Appsmith session state with `storeValue(..., false)`, serialize refresh, retry once, and require sign-in again after page refresh. This client-visible token design is an accepted V1 risk; no service-role key is used in Appsmith.
+- Chatwoot automation events use explicit integration provenance and a source event, with a null employee actor; never attribute automation to the Owner.
 
 ## 2. Hosting and Identity Flow
 
@@ -71,7 +77,7 @@ Map CRM roles to existing values: `owner`, `sales_manager`, `sales_agent`, and `
 
 For this module, direct table writes are denied to browser roles. Owner-only RPCs manage plans, tiers, assignments, targets, calculation, and approval. Manager and Agent access is read-only unless a later approved requirement says otherwise.
 
-### 3.3 Proposed core CRM access matrix — needs review
+### 3.3 Approved core CRM access matrix
 
 | Data area | Owner | Manager | Agent | Support |
 |---|---|---|---|---|
@@ -79,23 +85,23 @@ For this module, direct table writes are denied to browser roles. Owner-only RPC
 | Customers, contacts, addresses | All | Customers linked to own/direct-report work | Customers linked to work assigned to the Agent | Customers linked to assigned support work |
 | Conversations and requests | All | Own/direct-report assignments | Assigned requests/conversations | Assigned requests/conversations |
 | Orders and delivery records | All | Orders attributed/assigned to self or direct reports | Own attributed orders and orders linked to assigned requests | Linked order status and delivery coordination only |
-| Products and stock | Manage catalog and adjustments | Read; adjustments only if explicitly granted | Read catalog and availability | Read catalog and availability |
+| Products and stock | Manage catalog and adjustments | Read | Read catalog and availability | Read catalog and availability; no global stock ledger |
 | Tasks and activities | All | Self/direct-report work | Assigned work | Assigned work |
 | Audit history | All | No raw audit table; only approved operational views | No raw audit table | No raw audit table |
 | Targets and commissions | All | Self and direct reports | Own only | None |
 
-This is a proposed least-privilege starting point, not an implemented or yet-approved policy. Assignment scope would be enforced in Postgres. Because RLS limits rows rather than safely hiding selected columns in an otherwise readable row, Support's limited order data should be exposed through a restricted view/RPC, not by granting unrestricted `SELECT` on `orders`. Product and stock writes should go through role-checked operations. The exact operational rights for Managers and Support are one of the decisions below.
+Assignment scope is enforced in Postgres. The `orders`, `order_items`, and `delivery_attempts` tables use column-level SELECT grants as well as RLS; `v_support_delivery` is a `security_invoker` view over rows assigned through a Support request. No staff role receives commission data unless the role-specific compensation policy allows it. Operational table writes are Owner-only; the narrow Agent status RPCs are defined in the next migration.
 
 ### 3.4 RLS approach
 
 - RLS policies and PostgreSQL grants are both required. Revoke unnecessary `anon`/`authenticated` table privileges, then grant only the operations each role needs; a row policy does not remove a broad table grant.
-- Enable RLS and write explicit policies for the six commission tables and all views' underlying tables.
+- RLS is enabled on all Phase 1 tables and the six commission tables; grants are explicit and paired with role-aware policies.
 - Use narrowly scoped helper functions to resolve the authenticated employee and determine Owner, self, or direct-report scope without recursive RLS queries.
 - Expose no commission rows to `anon`. Support gets no commission/targets rows. Managers do not see unrelated teams. Agents do not see peers.
-- The role matrix above applies to the **commission and targets module**. The proposed core CRM matrix in §3.3 also needs approval before operational RLS policies are written.
+- The role matrix above applies to both the **commission and targets module** and the core CRM read scopes.
 - Use `security_invoker = true` on `v_target_achievement`, `v_commission_statement`, and `v_team_performance`.
 - If Support gets a restricted delivery view, it must be `security_invoker`, have the minimum required base-table/column `SELECT` grants, and have an RLS policy that admits only linked assigned work. A security-invoker view with no matching grants or policy will correctly return an error or no rows; test both allowed and denied Support identities.
-- The proposed `employees.manager_employee_id` helper must reject self-management and any assignment that creates a reporting cycle, including indirect cycles. The cycle guard must be race-safe when two assignments are attempted concurrently.
+- `employees.manager_employee_id` rejects self-management and reporting cycles. A transaction advisory lock makes the cycle check serialize concurrent hierarchy changes.
 
 ## 4. Phase 3 — Proposed Appsmith Page Map
 
@@ -115,9 +121,9 @@ Appsmith must not decide access by hiding widgets. The same operation must be re
 
 This preserves eight operational pages plus the ninth commission page. It follows the reviewed recommendation to keep Leads as a filter within Requests and give Products & Inventory its own page. Stock adjustment actions remain separately permission-checked in Postgres.
 
-## 5. Commission and Targets Data Model — Proposed
+## 5. Commission and Targets Data Model — Approved
 
-The third migration is planned as `supabase/migrations/20261127000200_phase2_security_commission.sql`. This is a design name only; no migration file has been created. It will be applied after the two Phase 1 migrations and will not edit them.
+The third migration is `supabase/migrations/20261127000200_phase2_security_commission.sql`; the fourth is `supabase/migrations/20261127000300_agent_status_rpcs.sql`. Both are additive and leave the two Phase 1 migration files unchanged. They are prepared locally but have not yet been applied to Development.
 
 ### 5.1 Required tables
 
@@ -130,26 +136,26 @@ The third migration is planned as `supabase/migrations/20261127000200_phase2_sec
 | `sales_targets` | One monetary sales target per employee and commission period, using `numeric(12,2)`. Team achievement is aggregated from employee targets. |
 | `commission_entries` | Per-order commission or reversal with employee, period, order, plan, amount/base/rate/currency snapshots, optional tier-slice snapshot for progressive rates, and a reference to a reversed entry when applicable. Money fields use `numeric(12,2)`. |
 
-### 5.2 Required data constraints — proposed
+### 5.2 Required data constraints
 
 - Use `numeric(12,2)` for every stored commission amount, target, sales base, threshold, and monetary snapshot; keep commission rates in a separate fixed-precision percentage field such as `numeric(7,4)`.
-- If progressive tiers are selected, keep one commission entry per order/employee/entry type and store the applied tier slices in a `tier_breakdown_snapshot` JSON array; `rate_snapshot` is the weighted effective rate for that order.
-- Require `UNIQUE (order_id, employee_id, entry_type)` on `commission_entries`, with `entry_type` limited to `commission` or `reversal`; make order and employee references non-null.
+- Use progressive/marginal tiers. Keep one commission entry per order/employee/entry type and store applied tier slices in `tier_snapshot`; `rate_snapshot_percent` is the weighted effective rate for that order.
+- Require `UNIQUE (order_id, employee_id, entry_type)` on `commission_entries`, with `entry_type` limited to `sale` or `reversal`; make order and employee references non-null.
 - Commission rows must have a positive amount, non-negative sales base, a rate snapshot, plan snapshot/reference, and no reversal reference. Reversal rows must have a negative amount and a non-null `reversal_of_entry_id` referencing an original commission row.
 - Enforce one full reversal per original (`UNIQUE (reversal_of_entry_id)`), matching order and employee, and equal absolute value to the original amount. Check this in a restricted RPC/trigger under row locks; a plain row `CHECK` cannot compare against another row.
 - A reversal is posted to a new open commission period and never edits the approved source period or source entry. No partial reversals in V1.
-- Tier lower/upper ranges must be valid and must not overlap within a plan; employee plan effective-date ranges must not overlap for the same employee. Use exclusion constraints if supported cleanly by the chosen PostgreSQL types/extensions, otherwise a trigger that locks the parent row and validates the range.
+- Tier ranges must be valid and non-overlapping within a plan. Once a plan is assigned, its tiers are immutable; create a new plan version for future rates. An employee cannot receive overlapping effective-date assignments.
 - Period end must be after period start; periods cannot overlap; targets cannot be negative and must be unique by employee/period/metric. A period has one monthly net-sales target metric in V1.
 - Rate/base/currency/plan snapshots on entries are immutable after calculation; all entries and period totals become immutable after approval. Approved data changes are represented by a reversal in a later open period.
 
-### 5.3 Phase 2 policies and narrow additions in migration 003
+### 5.3 Phase 2 policies and narrow schema additions
 
-- Migration 003 also defines the approved grants and RLS policies for the existing Phase 1 RLS-enabled core tables. This is needed because those tables currently have RLS enabled without the employee policy set. The exact access comes from the approved matrix in §3.3; both prior migrations remain unchanged.
+- The Phase 2 commission migration defines the approved grants and RLS policies for Phase 1 core tables, which had RLS enabled but no employee policies. Both prior migrations remain unchanged.
 
 - Add `orders.sales_employee_id` as the explicit employee credited for a sale; freeze it when the order is customer-confirmed. The Phase 1 `created_by_employee_id` and `confirmed_by_employee_id` identify workflow actors and do not reliably identify the salesperson when the business grows.
 - Only the Owner may set/change `sales_employee_id` before customer confirmation in V1. Every change is audited with old/new employee IDs in safe audit metadata; after confirmation the attribution is immutable. A later role delegation requires an explicit decision.
 - Add `employees.manager_employee_id` as a self-reference to represent direct reports for Manager scope. Reject self-reference and recursive reporting cycles in a race-safe database guard; this avoids an additional team table in V1.
-- Extend `audit_events` to allow an `export` operation and add a safe `metadata jsonb` field so authorized exports can be recorded without storing exported row contents. Existing insert/update/delete audit trigger behavior remains intact.
+- Extend `audit_events` with an explicit actor type/source event and safe metadata, allow an `export` operation, and record an authorized export request without storing exported row contents. Automation events must use `actor_type='integration'`, a source provider and source event ID, with `actor_employee_id=NULL`.
 
 ### 5.4 Calculation and period lifecycle
 
@@ -162,10 +168,10 @@ Proposed period state: `open → calculated → approved`. The Owner may calcula
 3. Select delivered orders whose successful `delivery_attempts.delivered_at` falls within the period in the configured store timezone; the order's current status must be `delivered`.
 4. Use order line subtotal as the commission base. Phase 1 has no tax or discount columns; shipping is represented by `delivery_fee` and is excluded by the proposed rule.
 5. Attribute each order to its explicit `sales_employee_id`, select the employee's effective plan, and apply the approved tier method in stable delivery-time/order-ID order. Store immutable base/amount/effective-rate snapshots and the per-tier slices if progressive tiers are selected.
-6. Upsert/reconcile the period's entries in one transaction. Repeating the same calculation with unchanged inputs must not duplicate entries. If any part fails, the transaction rolls back.
+6. Insert the period's entries and mark it calculated in one transaction. A repeated call for a calculated period returns the existing sale-entry count without writing duplicates. If any part fails, the transaction rolls back.
 7. Reject recalculation after approval.
 
-`approve_commission_period(period_id)` is proposed as an Owner-only RPC. Approval freezes the period and its entries. An immutability trigger rejects insert/update/delete of entries after approval and changes to approved-period totals or approval identity.
+`approve_commission_period(period_id)` is an Owner-only RPC. Approval freezes the period and its entries. An immutability trigger rejects entry changes and any period change after approval.
 
 ### 5.5 Reversals
 
@@ -184,9 +190,9 @@ Proposed minimal V1 behavior: a reversal is a manual correction entered by the O
 - Audit period calculation, approval, reversal, and export through restricted functions, recording actor, period/entity, and safe metadata.
 - Approved-period immutability is enforced in the database, not only in Appsmith controls.
 
-## 6. Security Test Plan — Not Yet Run
+## 6. Security Test Plan — Prepared, Not Run
 
-Run these only against a dedicated Development project with synthetic test identities and records. No SQL or security test has been executed for this design.
+The user asked not to run tests yet because PostgreSQL is not installed locally. The SQL test files and a manual GitHub Actions test workflow are prepared; no test has been executed. Run tests only after the migration is uploaded and the dedicated Development target is confirmed.
 
 | Case | Expected result |
 |---|---|
@@ -209,23 +215,18 @@ Run these only against a dedicated Development project with synthetic test ident
 | Unauthorized export or forged employee ID | Denied; no event falsely attributes the action to another employee |
 | Search Appsmith app configuration/export for service-role credentials | None present |
 
-## 7. Decisions Awaiting Confirmation
+## 7. Implementation Status and Phase 3 Gate
 
-These choices affect the schema, calculations, or platform feasibility and are intentionally not silently assumed:
+Approved design decisions are recorded in `PROJECT_DECISIONS.md`. Phase 2 files are prepared locally and are not yet deployed:
 
-1. **Tier method:** choose progressive/marginal tiers or one inclusive rate applied to all eligible sales after the highest threshold is reached. Progressive tiers are recommended to avoid a month-end commission cliff; this needs an auditable per-order tier snapshot.
-2. **Calculation defaults and timezone:** approve commission on Delivered, line subtotal excluding delivery fee/tax, and monthly periods. Confirm `Africa/Cairo` if the store is in Egypt; the `UTC` in the demo seed is only a placeholder.
-3. **Sales attribution:** approve `orders.sales_employee_id`, defaulted from the assigned Request; Owner alone may correct it before customer confirmation, with every change audited. After confirmation it is locked. If no Request assignee exists, Owner chooses the credited employee.
-4. **Targets and Manager scope:** approve monthly net-sales targets and a team defined as the Manager plus direct reports; no nested teams in V1.
-5. **Reversal:** approve one manual full reversal per approved entry, entered only by Owner with a mandatory reason code/explanation for calculation, plan, attribution errors, or a duplicate. Customer returns are not an automatic reversal trigger in V1.
-6. **Authorization and Support:** approve Owner-only plan/target configuration, calculation, approval, reversal, and export-audit RPCs; Manager reads self/team and Agent reads self. Support gets no compensation data and only assigned operational records through a restricted security-invoker view with matching grants and RLS.
-7. **Export audit:** approve recording an authorized export request immediately before the Table download; the event represents a permitted request, not proof of a saved file.
-8. **Core CRM RLS:** approve or correct the matrix in §3.3, including read-only Manager inventory and Support's restricted order/delivery access.
-9. **Page map:** approve the §4 map: eight operational pages with Leads as a Requests filter and a dedicated Products & Inventory page, plus Targets & Commission.
-10. **Appsmith authentication gate:** approve a minimal prototype for Supabase login, session-only token handling, token refresh, logout, and one cross-user RLS check before implementing the nine pages. If browser-visible session tokens are not acceptable, select a server-side session/BFF or another frontend first.
-11. **Cloud plan gate:** check whether the current Chatwoot account still exposes API/webhooks and whether the n8n Cloud trial is active. Free-plan access cannot be inferred from the connected Facebook/Telegram inboxes.
+- `20261127000200_phase2_security_commission.sql` adds employee scopes, role-aware RLS/grants, audit provenance, the commission/targets ledger and RPCs, and security-invoker views.
+- `20261127000300_agent_status_rpcs.sql` adds only the approved Agent task/request status RPCs.
+- `supabase/tests/` contains pgTAP cases; `.github/workflows/supabase-database-tests.yml` is manual-dispatch only. No tests have run.
+- `.github/workflows/supabase-development-deploy.yml` defaults to a dry-run and requires typing the Development project reference before apply.
+- `docs/PHASE2_DEPLOYMENT_AND_TEST_GUIDE.md` explains the private GitHub upload, Development migration, Auth Owner linkage, and later verification.
+- `docs/APPSMITH_AUTH_SPIKE.md` is the required pre-page sign-in/session prototype worksheet. No Appsmith application has been created or tested.
 
-After these are settled, review/approve this design. The implementation order is Migration 003 → apply to Development → run RLS/security tests using synthetic identities → build Appsmith pages. The approved migration must be additive and leave both Phase 1 migration files unchanged; no policies or Appsmith pages have been built in this draft.
+Phase 2 files are prepared locally but not uploaded or applied. Runtime Phase 2 is complete only after the migration history, schema, RLS/Auth checks, and the Appsmith sign-in spike succeed on Development. Phase 3 local preparation has started in `docs/PHASE3_APPSMITH_BUILD_GUIDE.md`; build and connect the live Appsmith pages after that evidence is available. Appsmith is the portal host, and Supabase remains the Auth/database host.
 
 ## 8. Official Documentation Consulted
 

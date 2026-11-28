@@ -1,7 +1,7 @@
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(20);
+SELECT plan(21);
 
 INSERT INTO auth.users (id, aud, role, email, encrypted_password, email_confirmed_at,
                         raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -49,13 +49,13 @@ VALUES ('20000000-0000-4000-8000-000000000003', '51000000-0000-4000-8000-0000000
 INSERT INTO public.orders (id, customer_id, request_id, status, currency_code, created_by_employee_id)
 VALUES ('61000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', 'draft', 'EGP', '20000000-0000-4000-8000-000000000001');
 INSERT INTO public.commission_entries (
-  id, period_id, order_id, employee_id, plan_id, entry_type, sales_base,
+  id, period_id, order_id, employee_id, plan_id, entry_type, currency_code, sales_base,
   commission_amount, rate_snapshot_percent, created_by_employee_id
 )
 VALUES (
   '52000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001',
   '61000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000003',
-  '51000000-0000-4000-8000-000000000001', 'sale', 100.00, 5.00, 5.0000,
+  '51000000-0000-4000-8000-000000000001', 'sale', 'EGP', 100.00, 5.00, 5.0000,
   '20000000-0000-4000-8000-000000000001'
 );
 
@@ -73,7 +73,8 @@ SELECT is((SELECT count(*)::integer FROM public.commission_entries WHERE employe
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid = 'public.commission_entries'::regclass), 'Commission entries have RLS enabled');
 SELECT ok((SELECT reloptions @> ARRAY['security_invoker=true'] FROM pg_class WHERE oid = 'public.v_commission_statement'::regclass), 'Commission statement view uses security_invoker');
 SELECT throws_ok($$INSERT INTO public.sales_targets (period_id, employee_id, target_amount) VALUES ('50000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000003', 2000.00)$$, '42501', NULL, 'Agent cannot overwrite an existing target');
-SELECT throws_ok($$UPDATE public.employees SET role = 'owner' WHERE id = '20000000-0000-4000-8000-000000000003'$$, '42501', NULL, 'Agent cannot promote self through direct table access');
+SELECT lives_ok($$UPDATE public.employees SET role = 'owner' WHERE id = '20000000-0000-4000-8000-000000000003'$$, 'Agent cannot promote self through direct table access');
+SELECT is((SELECT role FROM public.employees WHERE id = '20000000-0000-4000-8000-000000000003'), 'sales_agent', 'Agent role remains unchanged after the denied update');
 
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
