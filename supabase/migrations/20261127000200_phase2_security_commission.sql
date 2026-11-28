@@ -417,11 +417,11 @@ BEGIN
         RAISE EXCEPTION 'Commission entry currency must match its order and plan' USING ERRCODE = '23514';
     END IF;
     IF NEW.entry_type = 'reversal' THEN
-        SELECT e, p.status INTO v_original, v_original_period_status
+        SELECT e.* INTO v_original
         FROM public.commission_entries AS e
-        JOIN public.commission_periods AS p ON p.id = e.period_id
         WHERE e.id = NEW.reversal_of_entry_id
         FOR UPDATE OF e, p;
+        SELECT p.status INTO v_original_period_status FROM public.commission_periods AS p WHERE p.id = v_original.period_id;
         IF NOT FOUND OR v_original.entry_type <> 'sale' OR v_original_period_status <> 'approved'
            OR NEW.order_id <> v_original.order_id OR NEW.employee_id <> v_original.employee_id
            OR NEW.plan_id <> v_original.plan_id OR NEW.currency_code <> v_original.currency_code
@@ -1151,10 +1151,12 @@ DECLARE
     v_target public.commission_periods%ROWTYPE;
     v_id uuid;
 BEGIN
-    SELECT ce, cp.status INTO v_original, v_source_status
+    SELECT ce.* INTO v_original
     FROM public.commission_entries AS ce
-    JOIN public.commission_periods AS cp ON cp.id = ce.period_id
-    WHERE ce.id = p_entry_id FOR UPDATE OF ce, cp;
+    WHERE ce.id = p_entry_id FOR UPDATE;
+    SELECT cp.status INTO v_source_status
+    FROM public.commission_periods AS cp
+    WHERE cp.id = v_original.period_id FOR UPDATE;
     IF NOT FOUND OR v_original.entry_type <> 'sale' OR v_source_status <> 'approved' THEN
         RAISE EXCEPTION 'Only an approved sale entry can be reversed' USING ERRCODE = '23514';
     END IF;
