@@ -1,0 +1,1 @@
+﻿.superpowers/sdd/2026-11-28-phase2-security-and-commission/plan-path
