@@ -109,6 +109,9 @@ Do this only after the migration succeeds, in the same Development project:
 
    The first query should update exactly one row. The second should show that the Auth UID is linked to the active Owner. If zero rows change, stop and inspect the employee table rather than creating a duplicate Owner.
 
+4. Run `supabase/seed/phase2_demo.sql` in the same Development project's SQL Editor. It requires the Phase 1 seed, all four migrations, `demo_mode = true`, EGP, and `Africa/Cairo`. It adds one active synthetic inquiry, an example progressive commission plan, and the November 2026 target/period. It does not create commission ledger entries.
+5. After the Owner can sign in to Appsmith, calculate the period through the authenticated RPC `calculate_commission_period` with `p_period_id = 83000000-0000-4000-8000-000000000001`. The sample delivered order has EGP 110 in items; the example tiers produce EGP 2.30 commission. Do not run this Owner-only RPC as an unauthenticated SQL Editor query.
+
 ## 7. Database tests — not to run yet
 
 The test scripts use synthetic Auth identities and records. The separate GitHub Actions workflow starts an isolated local Supabase stack on a GitHub-hosted runner; it does not require PostgreSQL installed on the user's computer and does not connect to Development.

@@ -52,4 +52,15 @@
 
 ## Phase 3 page map
 
-Build nine pages in Appsmith after Phase 2 and the Appsmith auth spike are verified: My Dashboard, My Tasks, Customers, Requests (with Leads filter), Products & Inventory, Orders & Delivery, Notifications, Reports, and Targets & Commission.
+Build nine pages in Appsmith after Phase 2 and the Appsmith auth spike are verified:
+1. Login
+2. My Dashboard
+3. My Tasks
+4. Customers
+5. Leads (view of active inquiries; no separate Leads table)
+6. Requests
+7. Orders
+8. Notifications
+9. Reports
+
+`Products & Inventory` and `Targets & Commission` UI pages are deferred from the V1 page list to V1.1 (their database schema and RPCs remain intact).

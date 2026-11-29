@@ -18,7 +18,7 @@
 |---|---|---|
 | 0 — Technical audit | Audit and gap documents prepared earlier | Supabase, Appsmith, and n8n dashboards were not inspected in this session; platform evidence remains limited to the user's reports/links |
 | 1 — Business and database architecture | BRD, workflows, ERD, schema, synthetic seed, and Phase 1 migrations exist | No confirmed project reference or migration execution evidence is recorded here |
-| 2 — Auth, RLS, commission, and targets | Decisions, two additive migrations, pgTAP files, workflows, deployment guide, and Appsmith auth spike runbook are prepared | Not uploaded/applied. The user asked not to run tests yet. Auth linkage, RLS results, and Appsmith session behavior remain unverified |
+| 2 — Auth, RLS, commission, and targets | Decisions, two additive migrations, pgTAP files, workflows, deployment guide, Appsmith auth spike, and a supplemental synthetic Phase 2 seed are prepared | Not uploaded/applied. The user asked not to run tests yet. Auth linkage, RLS results, and Appsmith session behavior remain unverified |
 | 3 — Appsmith employee portal | Approved page map and local build/query guide prepared | No Appsmith Cloud app changed. Live Auth/RLS wiring waits for Phase 2 Development deployment; RTL support in the Free workspace needs a canary |
 | 4 — n8n automation | Integration guide exists | No NEXUS workflow was verified or changed |
 | 5 — Chatwoot integration | Connection plan exists | Facebook/Telegram connections are user-reported; webhook/API plan access is not verified |
@@ -32,6 +32,7 @@
 - [Deployment and handoff guide](docs/PHASE2_DEPLOYMENT_AND_TEST_GUIDE.md)
 - `supabase/migrations/20261127000200_phase2_security_commission.sql`
 - `supabase/migrations/20261127000300_agent_status_rpcs.sql`
+- `supabase/seed/phase2_demo.sql` (active inquiry and commission fixtures; not run)
 - `supabase/tests/` and manual GitHub Actions workflows
 
 ## Phase 3 local preparation
