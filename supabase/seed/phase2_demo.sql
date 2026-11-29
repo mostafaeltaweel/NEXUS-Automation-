@@ -88,22 +88,31 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.commission_plan_tiers (
     id, plan_id, tier_number, lower_sales, upper_sales, rate_percent
 )
-VALUES
-    ('81000000-0000-4000-8000-000000000001', '80000000-0000-4000-8000-000000000001', 1, 0.00, 100.00, 2.0000),
-    ('81000000-0000-4000-8000-000000000002', '80000000-0000-4000-8000-000000000001', 2, 100.00, NULL, 3.0000)
-ON CONFLICT (plan_id, tier_number) DO NOTHING;
+SELECT v.id, v.plan_id, v.tier_number, v.lower_sales, v.upper_sales, v.rate_percent
+FROM (
+    VALUES
+        ('81000000-0000-4000-8000-000000000001'::uuid, '80000000-0000-4000-8000-000000000001'::uuid, 1, 0.00::numeric, 100.00::numeric, 2.0000::numeric),
+        ('81000000-0000-4000-8000-000000000002'::uuid, '80000000-0000-4000-8000-000000000001'::uuid, 2, 100.00::numeric, NULL::numeric, 3.0000::numeric)
+) AS v(id, plan_id, tier_number, lower_sales, upper_sales, rate_percent)
+WHERE NOT EXISTS (
+    SELECT 1 FROM public.commission_plan_tiers AS t
+    WHERE t.plan_id = v.plan_id AND t.tier_number = v.tier_number
+);
 
 INSERT INTO public.employee_commission_plans (
     id, employee_id, plan_id, starts_on, ends_on, created_by_employee_id
 )
-VALUES (
-    '82000000-0000-4000-8000-000000000001',
-    '10000000-0000-4000-8000-000000000001',
-    '80000000-0000-4000-8000-000000000001',
-    '2026-11-01', NULL,
-    '10000000-0000-4000-8000-000000000001'
-)
-ON CONFLICT (id) DO NOTHING;
+SELECT
+    '82000000-0000-4000-8000-000000000001'::uuid,
+    '10000000-0000-4000-8000-000000000001'::uuid,
+    '80000000-0000-4000-8000-000000000001'::uuid,
+    '2026-11-01'::date,
+    NULL::date,
+    '10000000-0000-4000-8000-000000000001'::uuid
+WHERE NOT EXISTS (
+    SELECT 1 FROM public.employee_commission_plans AS ecp
+    WHERE ecp.id = '82000000-0000-4000-8000-000000000001'::uuid
+);
 
 INSERT INTO public.commission_periods (
     id, period_start, period_end, timezone, currency_code, created_by_employee_id
